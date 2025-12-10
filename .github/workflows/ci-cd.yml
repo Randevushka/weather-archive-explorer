@@ -1,0 +1,55 @@
+# Назва нашого пайплайну, яка буде відображатись у вкладці Actions на GitHub
+name: CI/CD Pipeline for Weather Explorer
+
+# Тригер: запускати пайплайн при кожному push у гілку 'main'
+on:
+  push:
+    branches: [ "main" ]
+
+# Завдання (jobs), які будуть виконуватись
+jobs:
+  build-and-push:
+    # Використовуємо останню версію Ubuntu для нашого середовища виконання
+    runs-on: ubuntu-latest
+
+    # Кроки (steps), які виконуються послідовно
+    steps:
+    # Крок 1: Клонування репозиторію
+    # Цей action завантажує ваш код у середовище виконання
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    # Крок 2: Налаштування Node.js
+    # Встановлюємо Node.js версії 18, яка відповідає нашому Dockerfile
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+
+    # Крок 3: Встановлення залежностей
+    # Виконуємо npm ci для чистої та швидкої установки
+    - name: Install dependencies
+      run: npm ci
+
+    # Крок 4: Запуск Unit-тестів (Quality Gate)
+    # Це наш перший "гейт якості". Якщо тести падають, пайплайн зупиняється.
+    - name: Run unit tests
+      run: npm test
+
+    # Крок 5: Логін у Docker Hub
+    # Використовуємо раніше створені секрети для автентифікації
+    - name: Log in to Docker Hub
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    # Крок 6: Збірка та публікація Docker-образу
+    # Цей action збирає образ з нашого Dockerfile і завантажує його на Docker Hub
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v4
+      with:
+        context: .
+        push: true
+        # Тег образу: ваш_юзернейм/назва_репозиторію:latest
+        tags: ${{ secrets.DOCKERHUB_USERNAME }}/weather-explorer:latest
